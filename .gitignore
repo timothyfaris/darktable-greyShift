@@ -16,3 +16,7 @@ Thumbs.db
 *.swo
 .vscode/
 .idea/
+
+# Local backups
+greyshift_linear_backup.c
+

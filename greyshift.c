@@ -1,6 +1,6 @@
 /*
     This file is part of darktable,
-    Copyright (C) 2024 darktable developers.
+    Copyright (C) 2026 darktable developers.
 
     darktable is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -39,6 +39,7 @@ typedef struct dt_iop_greyshift_params_t
   float g_weight; // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.5 $DESCRIPTION: "green weight"
   float b_weight; // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.5 $DESCRIPTION: "blue weight"
   float lum_weight; // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 0.0 $DESCRIPTION: "luminance weight"
+  float use_gamma; // $MIN: 0.0 $MAX: 1.0 $DEFAULT: 1.0 $DESCRIPTION: "gamma sampling"
 } dt_iop_greyshift_params_t;
 
 typedef struct dt_iop_greyshift_gui_data_t
@@ -95,9 +96,14 @@ static inline float perceptual_luminance(float r, float g, float b)
   return 0.2126f * r + 0.7152f * g + 0.0722f * b;
 }
 
-static inline float simple_average(float r, float g, float b)
+static inline float linear_to_gamma(float linear)
 {
-  return (r + g + b) / 3.0f;
+  return (linear <= 0.0031308f) ? linear * 12.92f : 1.055f * powf(linear, 1.0f/2.4f) - 0.055f;
+}
+
+static inline float gamma_corrected_luminance(float r, float g, float b)
+{
+  return linear_to_gamma(perceptual_luminance(r, g, b));
 }
 
 void process(dt_iop_module_t *self,
@@ -154,6 +160,7 @@ void process(dt_iop_module_t *self,
   const float g_w = d->g_weight;
   const float b_w = d->b_weight;
   const float lum_w = d->lum_weight;
+  const int use_gamma = (d->use_gamma > 0.5f);
 
   const float *const in = (const float *)ivoid;
 
@@ -162,10 +169,25 @@ void process(dt_iop_module_t *self,
     for(int i = 0; i < width; i++)
     {
       const size_t idx = (size_t)ch * (j * width + i);
-      const float r = in[idx];
-      const float g = in[idx + 1];
-      const float b = in[idx + 2];
-      const float lum = perceptual_luminance(r, g, b);
+      const float r_lin = in[idx];
+      const float g_lin = in[idx + 1];
+      const float b_lin = in[idx + 2];
+
+      float r, g, b, lum;
+      if(use_gamma)
+      {
+        r = linear_to_gamma(r_lin);
+        g = linear_to_gamma(g_lin);
+        b = linear_to_gamma(b_lin);
+        lum = perceptual_luminance(r, g, b);
+      }
+      else
+      {
+        r = r_lin;
+        g = g_lin;
+        b = b_lin;
+        lum = perceptual_luminance(r, g, b);
+      }
 
       if(lum >= low_min && lum <= low_max)
       {
@@ -294,6 +316,11 @@ void gui_init(dt_iop_module_t *self)
   g->g_weight = dt_bauhaus_slider_from_params(self, "g_weight");
   g->b_weight = dt_bauhaus_slider_from_params(self, "b_weight");
   g->lum_weight = dt_bauhaus_slider_from_params(self, "lum_weight");
+
+  gtk_box_pack_start(GTK_BOX(self->widget), gtk_label_new(NULL), FALSE, FALSE, 0);
+  gtk_box_pack_start(GTK_BOX(self->widget), gtk_label_new(_("gamma sampling (1=gamma, 0=linear)")), FALSE, FALSE, 5);
+  GtkWidget *gamma_slider = dt_bauhaus_slider_from_params(self, "use_gamma");
+  gtk_widget_set_tooltip_text(gamma_slider, _("use gamma-corrected sampling (matches Processing version)"));
 }
 
 void gui_update(dt_iop_module_t *self)
@@ -313,3 +340,4 @@ void gui_cleanup(dt_iop_module_t *self)
 // vim: shiftwidth=2 expandtab tabstop=2 cindent
 // kate: tab-indents: off; indent-width 2; replace-tabs on; indent-mode cstyle; remove-trailing-spaces modified;
 // clang-format on
+

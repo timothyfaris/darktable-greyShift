@@ -78,8 +78,29 @@ make -j$(nproc)
 ### Usage
 
 1. Open darktable: `./bin/darktable`
-2. Search for "greyShift" in the modules panel
-3. Add to favorites by pressing `f` when hovering over the module
+2. In darkroom, search for `greyShift` in the modules panel to reveal the module if it is not already visible in your current layout
+3. Add it to favorites by pressing `f` when hovering over the module if you want quicker access later
+
+## WSL Notes
+
+When running darktable under WSL/WSLg, Wayland can fail with a protocol error. The most reliable launch sequence is:
+
+```bash
+cd /home/$USER/darktable/build
+export LD_LIBRARY_PATH=/home/$USER/darktable/build/lib:$LD_LIBRARY_PATH
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11
+export GDK_BACKEND=x11
+./bin/darktable
+```
+
+If you want to carry the workaround in your local darktable source tree, add the WSL/X11 fallback before GTK startup in these files:
+
+- `src/common/darktable.c`
+- `src/generate-cache/main.c`
+- `src/chart/main.c`
+
+The fallback should only activate on Linux under WSL, only when both `WAYLAND_DISPLAY` and `DISPLAY` are present, and only when `GDK_BACKEND` is not already set by the user.
 
 ## Parameters
 
@@ -96,3 +117,5 @@ See [BUILD_WSL.md](BUILD_WSL.md) for Windows Subsystem for Linux build instructi
 ## License
 
 GPL-3.0+
+
+

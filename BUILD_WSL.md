@@ -62,13 +62,35 @@ make -j$(nproc)
 
 ## Run darktable
 
+Use this launch sequence under WSL/WSLg to avoid the Wayland protocol error seen on some systems:
+
 ```bash
+cd /home/$USER/darktable/build
 export LD_LIBRARY_PATH=/home/$USER/darktable/build/lib:$LD_LIBRARY_PATH
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11
+export GDK_BACKEND=x11
 ./bin/darktable
 ```
+
+## Optional WSL display patch
+
+If you want the workaround in source instead of only at launch time, add a WSL-specific GTK backend fallback before GTK initialization in:
+
+- `src/common/darktable.c`
+- `src/generate-cache/main.c`
+- `src/chart/main.c`
+
+The fallback should:
+
+- do nothing if `GDK_BACKEND` is already set
+- only activate when both `WAYLAND_DISPLAY` and `DISPLAY` are present
+- only activate under WSL
+- set `GDK_BACKEND=x11` before `gtk_init()` or `gtk_init_check()`
 
 ## Tips
 
 - Use Windows Terminal or VS Code Remote WSL for best experience
 - Set XMP storage to "never" in darktable preferences to avoid permission issues
 - Access Windows files via /mnt/c/
+
